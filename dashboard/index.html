@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Token Launch Radar — pre-token protocols ranked by expected launch value</title>
+<meta name="description" content="Every DefiLlama protocol that still has no token, valued with category comparables and ranked by probability-weighted launch value, with a farm plan for each.">
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<header class="hero">
+  <div class="hero-inner">
+    <div class="hero-badge"><span class="pulse"></span> TOKEN LAUNCH RADAR</div>
+    <h1>Which pre-token protocols are<br>worth farming <em>before</em> the launch?</h1>
+    <p class="hero-sub" id="hero-sub">Loading the board…</p>
+    <div class="stat-grid" id="stat-grid"></div>
+  </div>
+</header>
+
+<main>
+  <section class="panel" id="board-panel">
+    <div class="panel-head">
+      <h2>The board</h2>
+      <p class="panel-note">Ranked by <strong>expected launch value</strong> = TVL × category multiple × momentum × maturity × breadth × launch probability. Click any row for the full breakdown and farm plan.</p>
+    </div>
+    <div class="controls">
+      <label class="ctl search">
+        <span>Search</span>
+        <input id="q" type="search" placeholder="Protocol name…" autocomplete="off">
+      </label>
+      <label class="ctl">
+        <span>Category</span>
+        <select id="f-category"><option value="">All categories</option></select>
+      </label>
+      <label class="ctl">
+        <span>Chain</span>
+        <select id="f-chain"><option value="">All chains</option></select>
+      </label>
+      <label class="ctl">
+        <span>Signal</span>
+        <select id="f-signal">
+          <option value="">All signals</option>
+          <option value="A">A — farm first</option>
+          <option value="B">B — strong</option>
+          <option value="C">C — watch</option>
+          <option value="D">D — long shot</option>
+        </select>
+      </label>
+      <label class="ctl">
+        <span>Sort by</span>
+        <select id="f-sort">
+          <option value="rank">Expected value</option>
+          <option value="tvl">TVL</option>
+          <option value="prob">Launch probability</option>
+          <option value="growth">7d TVL growth</option>
+          <option value="age">Age (oldest)</option>
+        </select>
+      </label>
+      <label class="ctl toggle">
+        <input id="f-watch" type="checkbox">
+        <span>Watchlist only (≥ $50M TVL)</span>
+      </label>
+    </div>
+    <p class="result-line" id="result-line"></p>
+    <div class="table-wrap">
+      <table id="board">
+        <thead>
+          <tr>
+            <th class="num">#</th><th>Protocol</th><th>Category</th><th class="num">TVL</th>
+            <th class="num">7d</th><th class="num">Gross launch value</th>
+            <th class="num">P(launch)</th><th class="num">Expected value</th><th>Signal</th>
+          </tr>
+        </thead>
+        <tbody id="board-body"></tbody>
+      </table>
+    </div>
+    <button id="more" class="more-btn" type="button">Show more</button>
+  </section>
+
+  <section class="panel" id="method-panel">
+    <div class="panel-head">
+      <h2>How the ranking works</h2>
+      <p class="panel-note">No black box: every input comes from the sealed DefiLlama snapshot, and every constant is printed here.</p>
+    </div>
+    <div class="formula">expected value = TVL × category multiple × momentum × maturity × breadth × P(launch)</div>
+    <div class="method-grid">
+      <div class="method-card">
+        <h3>Category multiple</h3>
+        <p>Median market-cap / TVL of live-token protocols in the same category (TVL ≥ $10M, ratios capped at 3×), shrunk toward the global median so a category with two comparables cannot hijack the board.</p>
+      </div>
+      <div class="method-card">
+        <h3>Momentum &amp; maturity</h3>
+        <p>7-day TVL change, clamped to −50%…+100% and weighted at 0.35, rewards protocols still gathering deposits. Maturity scales 0.55 → 1.0 over three years: seasoned TVL survives to launch day.</p>
+      </div>
+      <div class="method-card">
+        <h3>Breadth</h3>
+        <p>+2% per additional chain, capped at +20%. Multi-chain protocols have more surfaces to snapshot and more communities to allocate to.</p>
+      </div>
+      <div class="method-card">
+        <h3>P(launch)</h3>
+        <p>A stated prior per category — points-driven trading venues launch often, regulated balance-sheet businesses rarely — decayed with age and lifted for very large TVL. Disagree with a prior? The table below shows every one.</p>
+      </div>
+    </div>
+    <h3 class="subhead">Comparables the multiples come from</h3>
+    <div class="table-wrap small">
+      <table id="comps">
+        <thead><tr><th>Category</th><th class="num">Live comps</th><th class="num">Median mcap/TVL</th><th class="num">Multiple used</th><th>Largest comparables (ratio)</th></tr></thead>
+        <tbody id="comps-body"></tbody>
+      </table>
+    </div>
+    <h3 class="subhead">Launch-probability priors</h3>
+    <div class="prior-cloud" id="prior-cloud"></div>
+    <p class="fineprint" id="source-line"></p>
+    <p class="fineprint">This board is a ranking device for allocating farming attention, not investment advice and not a price prediction. A protocol may never launch a token, may launch one with no community allocation, or may exclude your region. Farm plans assume one wallet, genuine use, and position sizes you can afford to leave in place for months.</p>
+  </section>
+
+  <section class="panel" id="live-panel">
+    <div class="panel-head">
+      <h2>Already launched — the reference set</h2>
+      <p class="panel-note">The largest live-token protocols in the same snapshot. Their market-cap / TVL ratios are what the category multiples are built from.</p>
+    </div>
+    <div class="table-wrap small">
+      <table id="live">
+        <thead><tr><th>Protocol</th><th>Category</th><th class="num">TVL</th><th class="num">Market cap</th><th class="num">mcap/TVL</th><th class="num">7d</th></tr></thead>
+        <tbody id="live-body"></tbody>
+      </table>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <p>Token Launch Radar · model <span id="model-version"></span> · static page, renders offline from one data file · data: DefiLlama sealed snapshot</p>
+</footer>
+
+<div id="drawer-backdrop" hidden></div>
+<aside id="drawer" hidden aria-label="Protocol detail">
+  <button id="drawer-close" type="button" aria-label="Close detail">×</button>
+  <div id="drawer-body"></div>
+</aside>
+
+<script src="data.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
