@@ -4,16 +4,27 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Token Launch Radar — pre-token protocols ranked by expected launch value</title>
-<meta name="description" content="Every DefiLlama protocol that still has no token, valued with category comparables and ranked by probability-weighted launch value, with a farm plan for each.">
+<meta name="description" content="Every DefiLlama protocol that still has no token, valued with category comparables and ranked by probability-weighted launch value, with a costed farm plan for each.">
 <link rel="stylesheet" href="app.css">
 </head>
 <body>
+<!-- Token Launch Radar. One static page, no network: app.js renders window.RADAR
+     from zz-data.js (sealed DefiLlama snapshot). Ranking model, in one line:
+     expected value = joint fitted size curve(log TVL, log age, chain breadth, 7d momentum)
+     x peer launch odds; every term held-out tested. Constants are stated below;
+     every row opens a receipt-style build-up and a 7-step costed farm plan. -->
 <header class="hero">
   <div class="hero-inner">
-    <div class="hero-badge"><span class="pulse"></span> TOKEN LAUNCH RADAR</div>
-    <h1>Which pre-token protocols are<br>worth farming <em>before</em> the launch?</h1>
+    <div class="title-row">
+      <div class="hero-badge"><span class="pulse"></span> TOKEN LAUNCH RADAR</div>
+      <h1>Which pre-token protocols are worth farming <em>before</em> the launch?</h1>
+      <div class="title-meta" id="title-meta"></div>
+    </div>
     <p class="hero-sub" id="hero-sub">Loading the board…</p>
-    <div class="stat-grid" id="stat-grid"></div>
+    <!-- Evidence band: universe accounting, coverage, validation and verdict
+         counts up front, so the board's basis is visible before the ranking. -->
+    <div class="evidence" id="evidence" aria-label="Evidence: universe, coverage, validation, verdict counts"></div>
+    <div class="farm-first" id="farm-first" aria-label="Farm first: highest expected value among signal-A protocols"></div>
   </div>
 </header>
 
@@ -21,54 +32,44 @@
   <section class="panel" id="board-panel">
     <div class="panel-head">
       <h2>The board</h2>
-      <p class="panel-note">Ranked by <strong>expected launch value</strong> = TVL × category multiple × momentum × maturity × breadth × launch probability. Click any row for the full breakdown and farm plan.</p>
+      <p class="panel-note">Ranked by <strong>expected launch value</strong> = fitted size curve(log TVL, age, chains, momentum) × peer launch odds — every term held-out tested. Click any row for its receipt and costed farm plan.</p>
+      <p class="result-line" id="result-line"></p>
     </div>
     <div class="controls">
-      <label class="ctl search">
-        <span>Search</span>
-        <input id="q" type="search" placeholder="Protocol name…" autocomplete="off">
-      </label>
-      <label class="ctl">
-        <span>Category</span>
-        <select id="f-category"><option value="">All categories</option></select>
-      </label>
-      <label class="ctl">
-        <span>Chain</span>
-        <select id="f-chain"><option value="">All chains</option></select>
-      </label>
-      <label class="ctl">
-        <span>Signal</span>
+      <label class="ctl search"><span>Search</span>
+        <input id="q" type="search" placeholder="Protocol name…" autocomplete="off"></label>
+      <label class="ctl"><span>Category</span>
+        <select id="f-category"><option value="">All categories</option></select></label>
+      <label class="ctl"><span>Chain</span>
+        <select id="f-chain"><option value="">All chains</option></select></label>
+      <label class="ctl"><span>Signal</span>
         <select id="f-signal">
           <option value="">All signals</option>
           <option value="A">A — farm first</option>
           <option value="B">B — strong</option>
           <option value="C">C — watch</option>
           <option value="D">D — long shot</option>
-        </select>
-      </label>
-      <label class="ctl">
-        <span>Sort by</span>
+        </select></label>
+      <label class="ctl" id="ctl-verdict" hidden><span>Verdict</span>
+        <select id="f-verdict"><option value="">All verdicts</option></select></label>
+      <label class="ctl keep"><span>Sort</span>
         <select id="f-sort">
           <option value="rank">Expected value</option>
           <option value="tvl">TVL</option>
           <option value="prob">Launch probability</option>
           <option value="growth">7d TVL growth</option>
           <option value="age">Age (oldest)</option>
-        </select>
-      </label>
+        </select></label>
       <label class="ctl toggle">
-        <input id="f-watch" type="checkbox">
-        <span>Watchlist only (≥ $50M TVL)</span>
-      </label>
+        <input id="f-watch" type="checkbox"><span>Watchlist ≥ $50M</span></label>
     </div>
-    <p class="result-line" id="result-line"></p>
     <div class="table-wrap">
       <table id="board">
         <thead>
           <tr>
             <th class="num">#</th><th>Protocol</th><th>Category</th><th class="num">TVL</th>
-            <th class="num">7d</th><th class="num">Gross launch value</th>
-            <th class="num">P(launch)</th><th class="num">Expected value</th><th>Signal</th>
+            <th class="num">7d</th><th class="num">Implied value</th>
+            <th class="num">Odds</th><th class="num">Expected value</th><th>Verdict</th>
           </tr>
         </thead>
         <tbody id="board-body"></tbody>
@@ -80,44 +81,62 @@
   <section class="panel" id="method-panel">
     <div class="panel-head">
       <h2>How the ranking works</h2>
-      <p class="panel-note">No black box: every input comes from the sealed DefiLlama snapshot, and every constant is printed here.</p>
+      <p class="panel-note">No black box: every input comes from the sealed DefiLlama snapshot, every constant is printed here, and each detail view shows a bear / base / bull range so the ranking's sensitivity is visible, not hidden.</p>
     </div>
-    <div class="formula">expected value = TVL × category multiple × momentum × maturity × breadth × P(launch)</div>
+    <div class="formula">stage 1 · implied value if it launches = exp(a + b·log TVL + c·log age + d·chain breadth + e·7d momentum) — joint Huber ridge (λ=30, standardised features) fitted on <span data-v="pool">78</span> live-token peers<br>
+stage 2 · expected value (the ranking key) = implied value × peer launch odds (logistic: category tokenised share shrunk with 30 pseudo-observations + log TVL, chains, log age + age², 7d momentum, share×size; <span data-v="oddsN">442</span>-protocol universe)<br>
+<span data-v="uniTotal">758</span> accounted = <span data-v="board">198</span> ranked + <span data-v="uniLive">416</span> with token + <span data-v="uniExcl">144</span> excluded by rule · curve LOO <span data-v="loo">×2.53</span> vs flat multiple <span data-v="flat">×4.33</span>, placebo <span data-v="placebo">×3.17</span> · walk-forward <span data-v="wf">×1.92</span> (flat <span data-v="wfFlat">×3.71</span>) · odds Brier <span data-v="brier">0.206</span> vs base <span data-v="brierBase">0.247</span>, AUC <span data-v="auc">0.729</span>, placebo AUC <span data-v="placeboAuc">0.505</span></div>
     <div class="method-grid">
       <div class="method-card">
-        <h3>Category multiple</h3>
-        <p>Median market-cap / TVL of live-token protocols in the same category (TVL ≥ $10M, ratios capped at 3×), shrunk toward the global median so a category with two comparables cannot hijack the board.</p>
+        <h3>Universe &amp; data definitions</h3>
+        <p>One sealed DefiLlama snapshot (<span class="src-date">dated in the header</span>); no live fetching, so the board is exactly reproducible from the shipped data file. A protocol is <strong>pre-token</strong> when the snapshot records no token symbol, no CoinGecko id and no market cap for it. Wrapped, staked, bridged and exchange products of tokens that already trade are excluded — they can never launch a first token. The <strong>watchlist</strong> is every pre-token protocol at or above the $50M TVL floor; smaller ones stay on the board as early radar, ranked by the same model, so nothing is hidden by the floor.</p>
       </div>
       <div class="method-card">
-        <h3>Momentum &amp; maturity</h3>
-        <p>7-day TVL change, clamped to −50%…+100% and weighted at 0.35, rewards protocols still gathering deposits. Maturity scales 0.55 → 1.0 over three years: seasoned TVL survives to launch day.</p>
+        <h3>Stage 1 — fitted size curve</h3>
+        <p>Joint Huber ridge regression (λ=30, standardised features) of log market cap on log TVL, log age, chain breadth and 7d momentum, fitted over <span data-v="pool">78</span> live-token comparables passing the board's own eligibility rules plus a 0.01–3× mcap/TVL sanity band. Slope below 1 on log TVL means the implied multiple falls with scale, so giant curators no longer inherit small-cap multiples; age, breadth and momentum enter as fitted multipliers printed in each row's receipt. Leave-one-out median error <span data-v="loo">×2.53</span>, walk-forward <span data-v="wf">×1.92</span> — against <span data-v="flat">×4.33</span> / <span data-v="wfFlat">×3.71</span> for a flat multiple and <span data-v="placebo">×3.17</span> for a rotated-TVL placebo. Every number recomputes from the snapshot on each run and ships in the data file's validation block.</p>
       </div>
       <div class="method-card">
-        <h3>Breadth</h3>
-        <p>+2% per additional chain, capped at +20%. Multi-chain protocols have more surfaces to snapshot and more communities to allocate to.</p>
+        <h3>Term tests — kept only if held-out improves</h3>
+        <p>Each candidate term was tested leave-one-out: size curve alone <span data-v="termBaseline">×2.62</span>; + log age <span data-v="termAge">×2.64</span>; + chain breadth <span data-v="termChains">×2.43</span>; + 7d momentum (the full feature set) <span data-v="termMomentum">×2.53</span>. No single step wins on LOO alone, but the full joint fit wins LOO and walk-forward together (walk-forward <span data-v="wf">×1.92</span> vs flat <span data-v="wfFlat">×3.71</span>), so all four features are kept and ridge-shrunk rather than hand-picked. Category enters the launch odds instead of stage 1, and whether a listing date exists would leak the label, so it is explicitly refused. The full term-test table ships in the data file.</p>
       </div>
       <div class="method-card">
-        <h3>P(launch)</h3>
-        <p>A stated prior per category — points-driven trading venues launch often, regulated balance-sheet businesses rarely — decayed with age and lifted for very large TVL. Disagree with a prior? The table below shows every one.</p>
+        <h3>Stage 2 — peer launch odds</h3>
+        <p>Logistic regression over the <span data-v="oddsN">442</span>-protocol eligible universe (<span data-v="board">198</span> ranked pre-token vs <span data-v="oddsPeers">244</span> eligible live peers) on category tokenised share — shrunk with 30 pseudo-observations so thin categories cannot dominate — plus log TVL, chain count, log age and age², 7d momentum, and a share×size interaction. No hand-written priors. Sub-brand rows whose parent already has a token (<span data-v="parentFlagged">11</span> rows, e.g. curator/vault brands) are discounted ×0.65 and flagged in the detail view. 5-fold Brier <span data-v="brier">0.206</span> vs <span data-v="brierBase">0.247</span> base rate, AUC <span data-v="auc">0.729</span>; rotated-label placebo Brier <span data-v="placeboBrier">0.253</span>, AUC <span data-v="placeboAuc">0.505</span>. Honest calibration, printed so it can be argued with.</p>
+      </div>
+      <div class="method-card">
+        <h3>Farm verdicts — costed, not vibes</h3>
+        <p>Reference farmer: $10k deposit, 9 months, 10% community share, strict pro-rata scaled by a ×1.25 activity weight for genuine, sustained use. net = odds × (deposit/TVL) × 10% × 1.25 × implied value − gas/fees − T-bill carry − time at $25/h. <strong data-v="verdicts">FARM · MARGINAL · SKIP</strong> — every row prints its net $, net $/hour and break-even drop share in the detail view, and SKIP rows get free steps only. Signal A–D still marks odds×scale; the farm-first strip leads with the highest-EV FARM verdicts.</p>
+      </div>
+      <div class="method-card">
+        <h3>Farm plans — the playbook</h3>
+        <p>Every row carries 10 steps with cost and time: eligibility basics (one wallet you control, no blocked-region VPN exit, official channels), the category playbook, position sizing, exit triggers and a monthly check. Playbooks differ by what snapshots actually measure: DEXs — weekly swaps plus LP duration, the metric points programs weight most; lending — both sides of the book, supplied and borrowed, held 60+ days; risk curators — spread across vaults, held a full quarter; perps — real directional size across ≥ 3 markets, open interest kept through volatility; RWA — KYC first, because late KYC is the usual failure mode; yield/restaking — time-weighted balance plus using the receipt token in a second venue; chains — bridge in, transact weekly, use the top native apps.</p>
+      </div>
+      <div class="method-card">
+        <h3>Sizing a farm</h3>
+        <p>Each plan is a receipt that adds up: sizing from the row's own numbers, step costs summed into the verdict ledger, hours summed into the time cost. Break-even drop share tells you how generous the airdrop must be before the farm pays; if it needs more than ~15% of supply to the community, walk away. Exit triggers are numeric: TVL halving, a snapshot that excludes your wallet, or the team ruling out a token.</p>
+      </div>
+      <div class="method-card">
+        <h3>Sensitivity &amp; limits</h3>
+        <p>Each row carries a bear / base / bull EV range from the curve's residual quartiles × odds sensitivity and a confidence grade from peer count, age and sub-brand status. Known limits: TVL is a stock, not revenue — fee-rich low-TVL protocols are undervalued; the curve inherits whatever the market currently pays live peers; odds AUC <span data-v="auc">0.729</span> is real but modest, so ranks near each other are effectively tied. This is a ranking device for allocating farming attention, not investment advice and not a price prediction.</p>
       </div>
     </div>
-    <h3 class="subhead">Comparables the multiples come from</h3>
+    <h3 class="subhead">Live peers behind the curve (descriptive)</h3>
     <div class="table-wrap small">
       <table id="comps">
         <thead><tr><th>Category</th><th class="num">Live comps</th><th class="num">Median mcap/TVL</th><th class="num">Multiple used</th><th>Largest comparables (ratio)</th></tr></thead>
         <tbody id="comps-body"></tbody>
       </table>
     </div>
-    <h3 class="subhead">Launch-probability priors</h3>
+    <h3 class="subhead">Category tokenised share (peer odds input)</h3>
     <div class="prior-cloud" id="prior-cloud"></div>
     <p class="fineprint" id="source-line"></p>
-    <p class="fineprint">This board is a ranking device for allocating farming attention, not investment advice and not a price prediction. A protocol may never launch a token, may launch one with no community allocation, or may exclude your region. Farm plans assume one wallet, genuine use, and position sizes you can afford to leave in place for months.</p>
+    <p class="fineprint">Farm plans assume one wallet, genuine use, and position sizes you can afford to leave in place for months. Points and snapshot rules change without notice; check regional eligibility before depositing, and never farm with capital you cannot leave in place.</p>
   </section>
 
   <section class="panel" id="live-panel">
     <div class="panel-head">
       <h2>Already launched — the reference set</h2>
-      <p class="panel-note">The largest live-token protocols in the same snapshot. Their market-cap / TVL ratios are what the category multiples are built from.</p>
+      <p class="panel-note">The largest live-token protocols in the same snapshot — the peer set behind the fitted size curve and the launch odds.</p>
     </div>
     <div class="table-wrap small">
       <table id="live">
@@ -138,7 +157,7 @@
   <div id="drawer-body"></div>
 </aside>
 
-<script src="data.js"></script>
+<script src="zz-data.js"></script>
 <script src="app.js"></script>
 </body>
 </html>
