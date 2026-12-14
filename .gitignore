@@ -4,3 +4,4 @@ out/
 board.json
 dossier.json
 dashboard/data.js
+dashboard/zz-data.js
