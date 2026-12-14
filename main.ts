@@ -4,7 +4,7 @@
 // values every pre-token protocol with the expected-value model in lib/model.ts,
 // and writes the deliverables to /output (or MAKEFUN_OUTPUT_DIR / --output):
 //   board.json    ranked board, watchlist fully covered, farm plan per row
-//   data.js       the dashboard's dataset as one script (no fetch, no network)
+//   zz-data.js       the dashboard's dataset as one script (no fetch, no network)
 //   dashboard/    static page copied from this repository
 //   screenshots/  board, detail and filtered views copied from this repository
 //   dossier.json  judge summary from vendor/makefun-board.ts, written last
@@ -49,7 +49,7 @@ if (issue !== null) {
 
 mkdirSync(out, { recursive: true });
 writeFileSync(join(out, 'board.json'), `${JSON.stringify({ rows: board })}\n`);
-writeFileSync(join(out, 'data.js'), dataScript(radar));
+writeFileSync(join(out, 'zz-data.js'), dataScript(radar));
 
 function copyFiles(from: string, to: string): string[] {
   if (!existsSync(from)) return [];
@@ -66,9 +66,9 @@ function copyFiles(from: string, to: string): string[] {
 }
 
 const dashFiles = copyFiles(join(here, 'dashboard'), join(out, 'dashboard'));
-// The dashboard loads data.js beside itself, so it also works opened straight
+// The dashboard loads zz-data.js beside itself, so it also works opened straight
 // from the repository folder with no server and no network.
-writeFileSync(join(out, 'dashboard', 'data.js'), dataScript(radar));
+writeFileSync(join(out, 'dashboard', 'zz-data.js'), dataScript(radar));
 
 const shots = copyFiles(join(here, 'screenshots'), join(out, 'screenshots'));
 if (shots.length < 3) {
@@ -98,9 +98,15 @@ writeFileSync(
 );
 
 const top = board[0]!;
+const v = radar.validation;
 process.stdout.write(
   `token radar: ${snapshot.protocols.length} protocols, ${snapshot.watchlist.length} watchlist, ` +
     `${board.length} rows ranked (${radar.early_size} early radar), top: ${top.name} $${top.implied_value_usd.toLocaleString('en-US')}\n` +
-    `token radar: wrote board.json, data.js, dashboard (${dashFiles.length + 1} files), ` +
+    `token radar: ledger ${radar.ledger.ranked_pre_token} ranked + ${radar.ledger.with_token} with-token + ` +
+    `${radar.ledger.excluded_by_rule} excluded = ${radar.ledger.snapshot_total}; ` +
+    `curve LOO x${v.loo_median_error_x} (flat x${v.flat_multiple_loo_median_error_x}, placebo x${v.placebo_loo_median_error_x}); ` +
+    `odds Brier ${v.odds_brier} vs base ${v.odds_brier_base_rate}, AUC ${v.odds_auc}; ` +
+    `verdicts FARM ${radar.verdict_counts.FARM} / MARGINAL ${radar.verdict_counts.MARGINAL} / SKIP ${radar.verdict_counts.SKIP}\n` +
+    `token radar: wrote board.json, zz-data.js, dashboard (${dashFiles.length + 1} files), ` +
     `screenshots (${shots.length} images), dossier.json to ${out}\n`,
 );
